@@ -112,7 +112,14 @@ pub async fn index(
         .mode
         .as_deref()
         .and_then(|mode| mode.parse::<crate::settings::SearchMode>().ok());
-    search_form(&state, &headers, mode, &params)
+    let mut response = search_form(&state, &headers, mode, &params);
+    if let Some(cookie) = state.limiter.home_cookie(peer.0, &headers)
+        && let Ok(value) = axum::http::HeaderValue::from_str(&cookie)
+    {
+        response.headers_mut().append(header::SET_COOKIE, value);
+        return private_page(response);
+    }
+    response
 }
 
 /// `GET /search`.
